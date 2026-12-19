@@ -120,6 +120,11 @@ const I18N = {
     tg_report: 'Звіт', tg_report_off: 'вимкнено', tg_report_daily: 'щодня', tg_report_weekly: 'щотижня (неділя)',
     tg_report_at: 'о', tg_hour: 'год', update_avail: 'Нова версія {0}',
     no_rights: 'Недостатньо прав для цієї дії',
+    mt_title: 'Метрики Prometheus', mt_help: 'Адреса /metrics. Prometheus підключається з токеном (заголовок Authorization: Bearer). Токен показується лише один раз — збережіть його.',
+    mt_set: 'Токен створено.', mt_unset: 'Токена немає: /metrics доступний тільки після входу в панель.',
+    mt_new: 'Створити новий токен', mt_del: 'Видалити токен', mt_confirm_new: 'Створити новий токен? Старий перестане працювати.',
+    mt_example: 'Токен (скопіюйте зараз, більше його не буде видно):',
+    tg_conflict: 'Бот зараз приймає команди. Вимкніть «Приймати команди з Telegram», збережіть, знайдіть chat ID і ввімкніть команди знову.',
     g_lists: 'Загальні списки для групи', g_lists_help: 'Зніміть галочку, щоб група не отримувала цю категорію загальних списків (наприклад, без блоку реклами).',
     fs_title: 'Охоплення фільтрації', fs_default: 'Загальні списки для пристроїв поза групами',
     fs_bypass: 'Не фільтрувати ці IP (IP або CIDR, по одному в рядку)',
@@ -284,6 +289,11 @@ const I18N = {
     tg_report: 'Report', tg_report_off: 'off', tg_report_daily: 'daily', tg_report_weekly: 'weekly (Sunday)',
     tg_report_at: 'at', tg_hour: 'h', update_avail: 'New version {0}',
     no_rights: 'Your role does not allow this',
+    mt_title: 'Prometheus metrics', mt_help: 'Endpoint /metrics. Prometheus connects with a token (Authorization: Bearer header). The token is shown only once — save it.',
+    mt_set: 'A token is set.', mt_unset: 'No token: /metrics is available only after signing in to the panel.',
+    mt_new: 'Create new token', mt_del: 'Delete token', mt_confirm_new: 'Create a new token? The old one stops working.',
+    mt_example: 'Token (copy it now, it will not be shown again):',
+    tg_conflict: 'The bot is accepting commands now. Turn off "Accept commands from Telegram", save, find the chat ID, then turn commands on again.',
     g_lists: 'General lists for the group', g_lists_help: 'Untick to exclude a category of the general lists for this group (e.g. no ad blocking).',
     fs_title: 'Filtering scope', fs_default: 'General lists for devices outside groups',
     fs_bypass: 'Do not filter these IPs (IP or CIDR, one per line)',
@@ -448,7 +458,7 @@ function refreshCurrent() {
     log: () => (logSource() === 'disk' ? refreshArchiveInfo() : refreshLog()),
     settings: async () => {
       const st = await refreshStatus();
-      if (st.role === 'admin') { refreshUpstreams(); refreshQLog(); refreshTelegram(); refreshTLS(); refreshUsers(); refreshAudit(); refreshEnc(); refreshSyslog(); refreshScope(); }
+      if (st.role === 'admin') { refreshUpstreams(); refreshQLog(); refreshTelegram(); refreshTLS(); refreshUsers(); refreshAudit(); refreshEnc(); refreshSyslog(); refreshScope(); refreshMetrics(); }
     } })[current]();
 }
 $$('nav button').forEach((b) => b.addEventListener('click', () => {
@@ -1113,7 +1123,7 @@ $('#tg-detect').addEventListener('click', async () => {
       box.append(el('button', { class: 'small ghost', text: (c.title || c.type) + ' (' + c.id + ')',
         onclick: () => { $('#tg-chat').value = String(c.id); box.replaceChildren(); } }));
     }
-  } catch (e) { toast(t('tg_err', e.message)); }
+  } catch (e) { toast(e.message.startsWith('bot commands are on') ? t('tg_conflict') : t('tg_err', e.message)); }
 });
 
 // ---- backup / restore -----------------------------------------------------------------------------
@@ -1322,6 +1332,29 @@ $('#fs-save').addEventListener('click', async () => {
     });
     toast(t('fs_saved')); refreshScope();
   } catch (e) { toast(e.message); }
+});
+
+// ---- Prometheus metrics token ------------------------------------------------------------------
+async function refreshMetrics() {
+  const v = await api('GET', '/api/metrics-token');
+  $('#mt-state').textContent = v.set ? t('mt_set') : t('mt_unset');
+  $('#mt-del').classList.toggle('hidden', !v.set);
+}
+$('#mt-new').addEventListener('click', async () => {
+  if (!confirm(t('mt_confirm_new'))) return;
+  try {
+    const v = await api('POST', '/api/metrics-token');
+    const host = location.host;
+    const pre = $('#mt-show');
+    pre.textContent = t('mt_example') + '\n' + v.token + '\n\n' +
+      '# prometheus.yml\nscrape_configs:\n  - job_name: vartadns\n    scheme: ' + location.protocol.replace(':', '') +
+      '\n    authorization:\n      credentials: ' + v.token + '\n    static_configs:\n      - targets: ["' + host + '"]\n';
+    pre.classList.remove('hidden');
+    refreshMetrics();
+  } catch (e) { toast(e.message); }
+});
+$('#mt-del').addEventListener('click', async () => {
+  try { await api('DELETE', '/api/metrics-token'); $('#mt-show').classList.add('hidden'); refreshMetrics(); } catch (e) { toast(e.message); }
 });
 
 // ---- start ------------------------------------------------------------------------------------------

@@ -5,7 +5,7 @@
 #   VERSION=1.0.0 ./build.sh
 set -eu
 
-VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION:-0.3.1}"
 LDFLAGS="-s -w -X github.com/takobas/vartadns/internal/app.Version=${VERSION}"
 CA="${CA_BUNDLE:-dist/ca-certificates.crt}"
 mkdir -p dist

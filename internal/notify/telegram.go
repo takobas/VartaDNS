@@ -556,6 +556,9 @@ func (t *Telegram) Test(ctx context.Context, s Settings) error {
 	return t.sendWith(ctx, &s, text)
 }
 
+// ErrCommandsOn: chat detection is impossible while the bot polls for commands.
+var ErrCommandsOn = errors.New("bot commands are on: turn off \"Accept commands\", find the chat ID, then turn commands on again")
+
 // Chat is a chat that recently wrote to the bot.
 type Chat struct {
 	ID    int64  `json:"id"`
@@ -568,6 +571,10 @@ type Chat struct {
 func (t *Telegram) DetectChats(ctx context.Context, token string) ([]Chat, error) {
 	res, err := t.call(ctx, token, "getUpdates", url.Values{"limit": {"50"}, "timeout": {"0"}})
 	if err != nil {
+		if strings.Contains(err.Error(), "Conflict") {
+			// Telegram allows one getUpdates reader at a time: the command poller.
+			return nil, ErrCommandsOn
+		}
 		return nil, err
 	}
 	var ups []struct {

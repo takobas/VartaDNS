@@ -557,6 +557,7 @@ func (a *App) hBackup(w http.ResponseWriter, r *http.Request) {
 		if s.TLS != nil {
 			s.TLS.KeyPEM = ""
 		}
+		s.MetricsTokenHash = ""
 		if s.EncDNS != nil {
 			s.EncDNS.ACMEToken, s.EncDNS.KeyPEM = "", ""
 			s.EncDNS.Devices = nil // personal addresses work like passwords
@@ -677,6 +678,9 @@ func (a *App) hRestore(w http.ResponseWriter, r *http.Request) {
 		ns.Telegram.Token = cur.Telegram.Token
 	}
 	ns.Users = mergeUsers(ns.Users, cur.Users)
+	if ns.MetricsTokenHash == "" {
+		ns.MetricsTokenHash = cur.MetricsTokenHash
+	}
 	if ns.EncDNS != nil && cur.EncDNS != nil {
 		if ns.EncDNS.ACMEToken == "" {
 			ns.EncDNS.ACMEToken = cur.EncDNS.ACMEToken

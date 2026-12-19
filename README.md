@@ -5,11 +5,11 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 ![Go](https://img.shields.io/badge/Go-stdlib%20only-00ADD8)
 
-**English summary.** VartaDNS is a self-hosted filtering DNS server with a built-in web panel (Ukrainian / English). It blocks ads, trackers, phishing and malware domains for the whole network and adds per-device parental control: blocked services (TikTok, Roblox, …), categories, SafeSearch, an internet kill switch and schedules. Since 0.3 it also keeps a query log on disk with export, sends Telegram alerts about malware (with bot commands), supports panel users with roles, HTTPS, syslog/SIEM forwarding, RPZ lists, per-group list categories and DNS-over-HTTPS/TLS for clients with personal per-device addresses and Let's Encrypt certificates. Written in pure Go with zero dependencies, it ships as a ~7 MB static binary and runs as a container on MikroTik RouterOS v7 (arm64 / armv7 / x86) — even on a 128 MB hAP ac² — or on any Linux host. The documentation below is in Ukrainian.
+**English summary.** VartaDNS is a self-hosted filtering DNS server with a built-in web panel (Ukrainian / English). It blocks ads, trackers, phishing and malware domains for the whole network and adds per-device parental control: blocked services (TikTok, Roblox, …), categories, SafeSearch, an internet kill switch and schedules. Since 0.3 it also keeps a query log on disk with export, sends Telegram alerts about malware (with bot commands), supports panel users with roles, HTTPS, syslog/SIEM forwarding, RPZ lists, per-group list categories and DNS-over-HTTPS/TLS for clients with personal per-device addresses and Let's Encrypt certificates. Written in pure Go with zero dependencies, it ships as a ~9 MB static binary and runs as a container on MikroTik RouterOS v7 (arm64 / armv7 / x86) — even on a 128 MB hAP ac² — or on any Linux host. The documentation below is in Ukrainian.
 
 ---
 
-Фільтрувальний DNS-сервер із вебпанеллю (українською та англійською). Блокує рекламу, трекери, фішинг і шкідливі домени для всієї мережі, а для окремих пристроїв дає батьківський контроль. Написаний на Go без жодних сторонніх бібліотек: один статичний бінарник ~7 МБ, працює в контейнері на MikroTik (arm64 / armv7 / x86), на Proxmox або будь-якому Linux.
+Фільтрувальний DNS-сервер із вебпанеллю (українською та англійською). Блокує рекламу, трекери, фішинг і шкідливі домени для всієї мережі, а для окремих пристроїв дає батьківський контроль. Написаний на Go без жодних сторонніх бібліотек: один статичний бінарник ~9 МБ, працює в контейнері на MikroTik (arm64 / armv7 / x86), на Proxmox або будь-якому Linux.
 
 **Готові образи** для MikroTik і Docker — у [Releases](https://github.com/takobas/VartaDNS/releases): `vartadns-<версія>-arm64.tar`, `-armv7.tar`, `-amd64.tar` і `SHA256SUMS`.
 
@@ -41,7 +41,9 @@
 - **Шифрований DNS для пристроїв** (з 0.3): DoH (443) і DoT (853) з персональними адресами пристроїв. Пристрій впізнається за адресою навіть після зміни MAC/IP. Сертифікат: власний CA VartaDNS, Let's Encrypt через DNS-01 (Cloudflare, DuckDNS, deSEC, з wildcard і автооновленням) або свій. Профіль для iPhone генерується.
 - **Syslog / SIEM** (з 0.3): RFC 5424 з JSON через UDP, TCP або TLS. Правила для Wazuh і інструкція для Graylog — у `deploy/siem`.
 - **Резервна копія налаштувань** з панелі (з секретами або без).
-- **Метрики Prometheus** на `/metrics`.
+- **Метрики Prometheus** на `/metrics`: з сесією панелі або (з 0.3.1) з окремим токеном для Prometheus (`Authorization: Bearer`).
+
+Докладні посібники — у [`docs/`](docs/README.md): групи, журнал, пристрої, Telegram, користувачі й HTTPS, шифрований DNS, SIEM, оновлення. Безпека — у [SECURITY.md](SECURITY.md).
 
 ## Групи клієнтів (батьківський контроль), з версії 0.2
 
@@ -65,24 +67,47 @@
 
 Telegram і деякі ігри частково з'єднуються напряму за IP, тому для них блокування через DNS неповне.
 
-Оновлення контейнера на hAP ac² без втрати налаштувань описане в `deploy/examples/mikrotik-update-hap-ac2.rsc`.
+Докладніше: [docs/groups.md](docs/groups.md).
 
-## Продуктивність
+## Оновлення
 
-Виміряно на 2 vCPU (Xeon 2.1 ГГц), 1 млн правил у фільтрі. Генератор навантаження і тестовий upstream працювали на тих самих 2 ядрах, що й сервер.
+Налаштування зберігаються в `data_dir` окремо від образу, тому оновлення = новий образ з тим самим `data_dir`. Перед оновленням завантажте резервну копію (Налаштування → Резервна копія). Покроково з відкатом: [docs/update.md](docs/update.md) і `deploy/examples/mikrotik-update-hap-ac2.rsc` (hAP ac²).
+
+## Продуктивність і пам'ять
+
+**Реальний роутер** — MikroTik hAP ac² (armv7, 128 МБ RAM, RouterOS 7.24), версія 0.3.0, профіль `light`:
+
+| Списки | Правил | Пам'ять контейнера (`Memory Current`) |
+|---|---|---|
+| HaGeZi Light + TIF Mini + URLhaus + Phishing Army | ~300 тис. | ~23 МіБ |
+| HaGeZi Normal + TIF Medium + URLhaus + Phishing Army | ~400 тис. | ~32 МіБ |
+
+Під час оновлення списків пам'ять тимчасово зростає (див. пік нижче), тому скрипти задають `memory-high` / `memory-max` і `GOMEMLIMIT`.
+
+**Порівняння з AdGuard Home** (v1.0.0, ті самі списки HaGeZi Normal + TIF Medium, ~392 тис. унікальних правил; емуляція armv7 у qemu на x86, тому абсолютні qps нижчі за реальне залізо — дивіться на співвідношення):
+
+| | AdGuard Home | VartaDNS 0.3.0 |
+|---|---|---|
+| Пам'ять після старту (RSS) | 92 МБ | 32 МБ |
+| Пік під час завантаження списків | 114 МБ | 56 МБ |
+| Запитів/с | 1 000–1 500 | 5 200–6 300 |
+| Затримка p50 / p99 | 4,0 / 27 мс | 1,2 / 3,5 мс |
+| Розмір бінарника (armv7) | 31 МБ | 8,5 МБ |
+
+AdGuard Home запускали з `ratelimit: 0`, щоб його ліміт не занижав результат. AdGuard Home має більше функцій (DHCP-сервер, DNS rewrites у панелі, DNSSEC, клієнти за MAC і ClientID), тому це порівняння лише ресурсів, а не можливостей.
+
+**x86** (версія 0.1.x, 2 vCPU Xeon 2,1 ГГц, 1 млн правил; генератор навантаження на тих самих ядрах):
 
 | Сценарій | Запитів/с | p50 | p99 |
 |---|---|---|---|
 | Змішаний (кеш + 20% заблокованих) | 65 000–84 000 | 0,6–0,8 мс | 4–4,5 мс |
 | Усі запити повз кеш до upstream | 18 000–22 000 | 2,6–3,3 мс | 8–10 мс |
 
-На MikroTik цифри будуть нижчими (ARM-ядра, мережа контейнера). Для дому чи офісу запас усе одно великий.
-
 ## Встановлення на MikroTik
 
 1. Зберіть образи (`./build.sh`) або візьміть готові з `dist/`. Оберіть свою архітектуру:
    - **arm64** — CCR2004/2116/2216, RB5009, hAP ax2/ax3;
-   - **armv7** — RB4011, RB3011, hAP ac3 (256 МБ RAM: лише легкі списки);
+   - **armv7** — RB4011, RB3011, hAP ac3, hAP ac² (128–256 МБ RAM: профіль `light`, див. нижче);
    - **amd64** — CHR/x86.
 2. Встановіть пакет `container` і ввімкніть режим контейнерів. Після команди нижче потрібне фізичне підтвердження кнопкою або вимкненням живлення:
    ```
@@ -109,7 +134,7 @@ Telegram і деякі ігри частково з'єднуються напр�
    - Перед тим як витягти флешку, зупиніть контейнер і виконайте `/disk/eject usb1`.
 4. **Завантажте образ** `.tar` під свою архітектуру на флешку. У Winbox це Files, перетягнути у папку `usb1`. Або через scp:
    ```
-   scp vartadns-0.1.1-arm64.tar admin@192.168.88.1:/usb1/
+   scp vartadns-0.3.1-arm64.tar admin@192.168.88.1:/usb1/
    ```
    Перевірте: `/file/print where name~"vartadns"`.
 5. Відредагуйте значення з позначкою `EDIT` у `deploy/mikrotik-install.rsc`, завантажте файл на роутер і виконайте:
@@ -124,10 +149,10 @@ Telegram і деякі ігри частково з'єднуються напр�
 - створює мережу для контейнера;
 - лишає DNS у клієнтів на роутері і перенаправляє весь DNS (порт 53) з LAN на VartaDNS (клієнти зберігають свої IP, тому в панелі видно статистику по кожному пристрою);
 - **резервує DNS:** netwatch перевіряє контейнер кожні 10 с. Якщо VartaDNS не відповідає, перенаправлення вимикається і DNS віддає сам роутер, тож мережа не лишається без інтернету. Коли контейнер піднімається, фільтрація вмикається знову;
-- перезапускає контейнер при збої (`restart-interval`) і обмежує його пам'ять (`memory-high`);
+- перезапускає контейнер при збої (`restart-interval`) і обмежує його пам'ять (`memory-high` — пригальмовує, `memory-max` — жорстка межа; `GOMEMLIMIT` для Go нижче за обидві);
 - закриває обхід через IPv6 (вимикає роздачу DNS у RA, блокує 53/853 по IPv6);
-- блокує DoT, DoQ і DoH до відомих публічних резолверів;
-- закриває панель від усіх, крім адмінської підмережі.
+- блокує DoT, DoQ і DoH до відомих публічних резолверів (DoT до самого VartaDNS дозволено — для [шифрованого DNS пристроїв](docs/encrypted-dns.md));
+- закриває панель (8080 і 8443) від усіх, крім адмінської підмережі.
 
 Імпортуйте скрипт один раз. Щоб видалити все або почати заново, виконайте `deploy/mikrotik-uninstall.rsc`.
 
@@ -150,9 +175,13 @@ Telegram і деякі ігри частково з'єднуються напр�
 - списки HaGeZi Light, TIF Mini, URLhaus і Phishing Army (~300 тис. правил);
 - кеш на 20 тис. записів, журнал на 1000 запитів.
 
-Пам'ять: ~17 МБ у звичайній роботі, ~33 МБ під час оновлення списків (виміряно на x86). Готовий приклад скрипта для hAP ac² (мережа 192.168.11.0/24) лежить у `deploy/examples/mikrotik-hap-ac2.rsc`.
+Пам'ять на hAP ac²: ~23 МіБ з цим набором, ~32 МіБ з HaGeZi Normal + TIF Medium (див. «Продуктивність»). Готовий приклад скрипта для hAP ac² (мережа 192.168.11.0/24) лежить у `deploy/examples/mikrotik-hap-ac2.rsc`.
 
-Профіль задає списки тільки при першому запуску, поки ще немає `state.json`. Далі списки керуються з панелі. На роутері з 128 МБ не вмикайте великі списки (Pro, повний TIF, NRD).
+Профіль діє так:
+- **списки** — тільки при першому запуску, поки ще немає `state.json`; далі списки вмикаються і вимикаються в панелі (Списки);
+- **кеш, журнал у пам'яті, кількість обробників** — при кожному запуску, поки задано `VARTA_PROFILE=light`.
+
+Щоб перейти зі «звичайного» на легкий профіль (або назад), змініть змінну в контейнері; списки після цього перемкніть у панелі вручну. На роутері з 128 МБ не вмикайте великі списки (Pro, повний TIF, NRD).
 
 **Пароль з першого запуску** пишеться в лог RouterOS тільки один раз. Цей лог живе в оперативній пам'яті і зникає після перезавантаження, тому прочитайте пароль одразу (`/log/print where message~"credentials"`).
 
@@ -166,11 +195,13 @@ sudo cp deploy/config.json /etc/vartadns/config.json   # set "data_dir": "/var/l
 sudo vartadns -config /etc/vartadns/config.json
 ```
 
-Або через Docker: `docker load -i dist/vartadns-0.1.1-amd64.tar`, потім:
+Або через Docker: `docker load -i vartadns-0.3.1-amd64.tar` (з релізу), потім:
 
 ```sh
+# 8443: panel HTTPS, 443/853: DoH/DoT for devices (only if enabled in the panel)
 docker run -d --name vartadns -p 53:53/udp -p 53:53/tcp -p 8080:8080 \
-  -v vartadns-data:/data vartadns:0.1.1
+  -p 8443:8443 -p 443:443 -p 853:853 \
+  -v vartadns-data:/data vartadns:0.3.1
 ```
 
 ## Конфігурація
@@ -204,8 +235,23 @@ go run ./tools/fakeupstream &             # test upstream on 127.0.0.1:5300
 go run ./tools/bench -server 127.0.0.1:53 # load generator
 ```
 
+## Обмеження і що не перевірено
+
+Чесно про те, що працює не скрізь або не перевірено на реальних сервісах:
+
+- **Let's Encrypt** перевірено лише на тестовому ACME-сервері; **deSEC** не перевірено на живому акаунті.
+- **Android «Приватний DNS» з власним CA** не перевірено — Android може не довіряти користувацьким CA для DoT; надійніше Let's Encrypt.
+- **Правила Wazuh і інструкція Graylog** не перевірені на живих серверах.
+- **DoH/DoT-клієнти не мають резерву:** якщо контейнер зупинився, вони не переходять на DNS роутера (netwatch-резерв діє лише для звичайного DNS на 53 порту).
+- DNS-фільтр не зупинить VPN, мобільний інтернет і застосунки, що з'єднуються напряму за IP.
+- Немає DNSSEC-валідації (покладається на upstream, наприклад Quad9).
+
+Знайшли проблему — [Issues](https://github.com/takobas/VartaDNS/issues); вразливість — див. [SECURITY.md](SECURITY.md).
+
 ## Що далі (roadmap)
 
+- DNS rewrites (власні записи A/CNAME) і умовне пересилання в панелі;
+- DoT як upstream;
 - виявлення DNS-тунелювання і DGA-доменів;
 - DNSSEC-валідація;
 - інтеграція з MikroTik address-list через API, кілька інстансів з центральною панеллю.
@@ -214,6 +260,7 @@ go run ./tools/bench -server 127.0.0.1:53 # load generator
 
 | Версія | Зміни |
 |---|---|
+| 0.3.1 | токен для Prometheus `/metrics` (раніше лише з сесією панелі); зрозуміла підказка, коли «Знайти chat ID» не працює через увімкнені команди боту; посібники в `docs/`, `SECURITY.md`; скрипти MikroTik і README оновлено до актуальної версії, виміри на hAP ac² і порівняння з AdGuard Home |
 | 0.3.0 | журнал на флешці з очищенням і вивантаженням (CSV/JSON); Telegram-сповіщення (віруси за замовчуванням, інші типи — галочками), команди боту, звіти; імена пристроїв; категорії списків і вибір категорій для груп; RPZ; «не фільтрувати ці IP» у панелі; користувачі з ролями і журнал дій; HTTPS панелі; DoH/DoT для пристроїв з персональними адресами, Let's Encrypt (Cloudflare / DuckDNS / deSEC) або власний CA, профіль iPhone; syslog/SIEM; резервна копія налаштувань; перевірка нових версій |
 | 0.2.3 | upstream-сервери і bootstrap DNS редагуються в панелі (готові набори Quad9 / Cloudflare / Cloudflare Security / Family / Google / AdGuard або свої, «Перевірити», «Скинути до заводських»); перемикач «Спершу шифровано (DoH)» / «Найшвидший сервер»; фонова перевірка upstream кожні 30 с; URLhaus через дзеркало malware-filter (старий файл abuse.ch віддає HTTP 410), стара адреса в збережених налаштуваннях замінюється автоматично |
 | 0.2.0 | групи клієнтів: сервіси, категорії, безпечний пошук, вимикач інтернету, розклад |

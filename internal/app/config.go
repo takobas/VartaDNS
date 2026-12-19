@@ -262,6 +262,8 @@ type State struct {
 	// DefaultSkipKinds: general list kinds not applied to clients outside
 	// groups. BypassClients: never filtered (added to bypass_clients of the config).
 	DefaultSkipKinds []string `json:"default_skip_kinds,omitempty"`
+	// MetricsTokenHash is the SHA-256 (hex) of the Prometheus bearer token.
+	MetricsTokenHash string   `json:"metrics_token_hash,omitempty"`
 	BypassClients    []string `json:"bypass_clients,omitempty"`
 }
 

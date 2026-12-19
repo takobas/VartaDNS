@@ -12,7 +12,7 @@ import (
 	"github.com/takobas/vartadns/internal/stats"
 )
 
-const testToken = "123456789:AAEhBOweik6ad9r_QXMENQjcrGbqCr4K-ra"
+const testToken = "123456789:TEST_TOKEN_NOT_REAL_0000000000000000"
 
 type fakeAPI struct {
 	mu    sync.Mutex
@@ -136,7 +136,7 @@ func TestDetectAndValidate(t *testing.T) {
 	if !ValidToken(testToken) || ValidToken("bad") || !ValidChat("-1001234") || !ValidChat("@my_channel") || ValidChat("x y") {
 		t.Fatal("validation")
 	}
-	if m := MaskToken(testToken); strings.Contains(m, "AAEh") || !strings.HasSuffix(m, "K-ra") {
+	if m := MaskToken(testToken); strings.Contains(m, "TEST_TOKEN") || !strings.HasSuffix(m, "0000") {
 		t.Fatalf("mask: %s", m)
 	}
 }
@@ -204,5 +204,17 @@ func TestPollOnlyOwnChat(t *testing.T) {
 	}
 	if len(sent) != 1 || sent[0] != "42:ok status" {
 		t.Fatalf("replies %v", sent)
+	}
+}
+
+func TestDetectChatsConflict(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"ok":false,"description":"Conflict: terminated by other getUpdates request"}`))
+	}))
+	defer srv.Close()
+	tg := New(Settings{}, srv.Client())
+	tg.api = srv.URL
+	if _, err := tg.DetectChats(context.Background(), testToken); err != ErrCommandsOn {
+		t.Fatalf("want ErrCommandsOn, got %v", err)
 	}
 }

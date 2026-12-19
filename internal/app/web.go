@@ -51,7 +51,11 @@ func (a *App) routes() http.Handler {
 	api(RoleAdmin, "POST /api/lists/refresh", a.hListsRefresh)
 	api(RoleAdmin, "POST /api/cache/flush", a.hCacheFlush)
 	api(RoleViewer, "POST /api/password", a.hPassword)
-	api(RoleViewer, "GET /metrics", a.hMetrics)
+	// Prometheus: panel session or "Authorization: Bearer <metrics token>".
+	mux.Handle("GET /metrics", a.metricsAuth(a.auth(RoleViewer, a.hMetrics)))
+	api(RoleAdmin, "GET /api/metrics-token", a.hMetricsTokenGet)
+	api(RoleAdmin, "POST /api/metrics-token", a.hMetricsTokenNew)
+	api(RoleAdmin, "DELETE /api/metrics-token", a.hMetricsTokenDelete)
 	api(RoleAdmin, "POST /api/upstream/strategy", a.hUpstreamStrategy)
 	api(RoleViewer, "GET /api/upstreams", a.hUpstreamsGet)
 	api(RoleAdmin, "POST /api/upstreams/test", a.hUpstreamsTest)

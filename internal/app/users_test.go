@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -109,5 +110,45 @@ func TestPanelHTTPS(t *testing.T) {
 	// plain HTTP is redirected
 	if w := call(t, h, tok, "GET", "/api/status", nil); w.Code != http.StatusTemporaryRedirect {
 		t.Fatalf("redirect expected, got %d", w.Code)
+	}
+}
+
+func TestMetricsToken(t *testing.T) {
+	a, h, tok := newTestApp(t)
+	get := func(hdr string) int {
+		req := httptest.NewRequest("GET", "http://192.168.11.1:8080/metrics", nil)
+		if hdr != "" {
+			req.Header.Set("Authorization", hdr)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w.Code
+	}
+	if c := get(""); c != 401 {
+		t.Fatalf("no auth must be 401, got %d", c)
+	}
+	w := call(t, h, tok, "POST", "/api/metrics-token", nil)
+	var v struct {
+		Token string `json:"token"`
+	}
+	json.Unmarshal(w.Body.Bytes(), &v)
+	if len(v.Token) != 40 || strings.Contains(a.state.get().MetricsTokenHash, v.Token) {
+		t.Fatalf("token: %q", w.Body)
+	}
+	if c := get("Bearer " + v.Token); c != 200 {
+		t.Fatalf("valid token: %d", c)
+	}
+	if c := get("Bearer wrong"); c != 401 {
+		t.Fatalf("wrong token: %d", c)
+	}
+	if w := call(t, h, tok, "GET", "/metrics", nil); w.Code != 200 || !strings.Contains(w.Body.String(), "varta_queries_total") {
+		t.Fatalf("session scrape: %d", w.Code)
+	}
+	if b := call(t, h, tok, "GET", "/api/backup", nil); strings.Contains(b.Body.String(), a.state.get().MetricsTokenHash) {
+		t.Fatal("token hash in backup without secrets")
+	}
+	call(t, h, tok, "DELETE", "/api/metrics-token", nil)
+	if c := get("Bearer " + v.Token); c != 401 {
+		t.Fatalf("deleted token must fail: %d", c)
 	}
 }

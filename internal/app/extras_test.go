@@ -89,9 +89,9 @@ func TestDiskLogExportBackupRestore(t *testing.T) {
 
 	// Telegram token is never returned in clear text and is stripped from
 	// backups without secrets.
-	const token = "123456789:AAEhBOweik6ad9r_QXMENQjcrGbqCr4K-ra"
+	const token = "123456789:TEST_TOKEN_NOT_REAL_0000000000000000"
 	w = call(t, h, tok, "PUT", "/api/telegram", []byte(`{"token":"`+token+`","chat_id":"42","events":{"malware":true}}`))
-	if w.Code != 200 || strings.Contains(w.Body.String(), "AAEh") {
+	if w.Code != 200 || strings.Contains(w.Body.String(), "TEST_TOKEN") {
 		t.Fatalf("telegram save: %d %s", w.Code, w.Body)
 	}
 	w = call(t, h, tok, "GET", "/api/backup", nil)
