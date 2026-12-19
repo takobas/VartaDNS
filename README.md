@@ -5,7 +5,7 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 ![Go](https://img.shields.io/badge/Go-stdlib%20only-00ADD8)
 
-**English summary.** VartaDNS is a self-hosted filtering DNS server with a built-in web panel (Ukrainian / English). It blocks ads, trackers, phishing and malware domains for the whole network and adds per-device parental control: blocked services (TikTok, Roblox, …), categories, SafeSearch, an internet kill switch and schedules. Since 0.3 it also keeps a query log on disk with export, sends Telegram alerts about malware (with bot commands), supports panel users with roles, HTTPS, syslog/SIEM forwarding, RPZ lists, per-group list categories and DNS-over-HTTPS/TLS for clients with personal per-device addresses and Let's Encrypt certificates. Written in pure Go with zero dependencies, it ships as a ~9 MB static binary and runs as a container on MikroTik RouterOS v7 (arm64 / armv7 / x86) — even on a 128 MB hAP ac² — or on any Linux host. The documentation below is in Ukrainian.
+**English summary.** VartaDNS is a self-hosted filtering DNS server with a built-in web panel (Ukrainian / English). It blocks ads, trackers, phishing and malware domains for the whole network and adds per-device parental control: blocked services (TikTok, Roblox, …), categories, SafeSearch, an internet kill switch and schedules. Since 0.3 it also keeps a query log on disk with export, sends Telegram alerts about malware (with bot commands), supports panel users with roles, HTTPS, syslog/SIEM forwarding, RPZ lists, per-group list categories and DNS-over-HTTPS/TLS for clients with personal per-device addresses and Let's Encrypt certificates. Since 0.4 it answers local names itself (A/AAAA/CNAME rewrites, wildcards), forwards chosen zones (e.g. an Active Directory domain) to other DNS servers, both set in the panel, and can use DNS-over-TLS upstreams. Written in pure Go with zero dependencies, it ships as a ~9 MB static binary and runs as a container on MikroTik RouterOS v7 (arm64 / armv7 / x86) — even on a 128 MB hAP ac² — or on any Linux host. The documentation below is in Ukrainian.
 
 ---
 
@@ -21,7 +21,9 @@
 - **Власні чорний і білий списки** з панелі. Білий список має найвищий пріоритет.
 - **Компактні правила.** 1 млн правил займає ~10 МБ RAM (64-бітні хеші), перевірка одного домену ~0,2 мкс.
 - **Кеш** з урахуванням TTL і старінням TTL, захист від дублювання запитів (singleflight).
-- **Upstream** через DNS-over-HTTPS (Quad9 за замовчуванням), UDP і TCP, з автоматичним перемиканням на здоровий сервер. Умовне пересилання для локальних зон (`lan`, зворотні зони).
+- **Upstream** через DNS-over-HTTPS (Quad9 за замовчуванням), DNS-over-TLS (з 0.4, `tls://dns.quad9.net`), UDP і TCP, з автоматичним перемиканням на здоровий сервер.
+- **Локальні імена** (з 0.4): VartaDNS сам відповідає на `nas.home` → `192.168.11.5`, записи A, AAAA і CNAME, шаблони `*.lab.local`, імпорт і експорт CSV. Задаються в панелі.
+- **Пересилання зон** (з 0.4, у панелі): усі запити про зону йдуть на вказані сервери, наприклад `corp.local` → DNS-сервери Active Directory або `lan` → роутер, разом зі зворотними зонами. Кнопка «Перевірити» питає SOA зони. Зони з `conditional_forwarding` у `config.json` теж працюють.
 - **Захист:**
   - обмеження частоти запитів на клієнта;
   - ACL (відповідає лише локальним мережам, тому не стане відкритим резолвером для DDoS-підсилення);
@@ -43,7 +45,7 @@
 - **Резервна копія налаштувань** з панелі (з секретами або без).
 - **Метрики Prometheus** на `/metrics`: з сесією панелі або (з 0.3.1) з окремим токеном для Prometheus (`Authorization: Bearer`).
 
-Докладні посібники — у [`docs/`](docs/README.md): групи, журнал, пристрої, Telegram, користувачі й HTTPS, шифрований DNS, SIEM, оновлення. Безпека — у [SECURITY.md](SECURITY.md).
+Докладні посібники — у [`docs/`](docs/README.md): групи, журнал, пристрої, Telegram, користувачі й HTTPS, шифрований DNS, локальні імена й пересилання зон, SIEM, оновлення. Безпека — у [SECURITY.md](SECURITY.md).
 
 ## Групи клієнтів (батьківський контроль), з версії 0.2
 
@@ -195,13 +197,13 @@ sudo cp deploy/config.json /etc/vartadns/config.json   # set "data_dir": "/var/l
 sudo vartadns -config /etc/vartadns/config.json
 ```
 
-Або через Docker: `docker load -i vartadns-0.3.1-amd64.tar` (з релізу), потім:
+Або через Docker: `docker load -i vartadns-0.4.0-amd64.tar` (з релізу), потім:
 
 ```sh
 # 8443: panel HTTPS, 443/853: DoH/DoT for devices (only if enabled in the panel)
 docker run -d --name vartadns -p 53:53/udp -p 53:53/tcp -p 8080:8080 \
   -p 8443:8443 -p 443:443 -p 853:853 \
-  -v vartadns-data:/data vartadns:0.3.1
+  -v vartadns-data:/data vartadns:0.4.0
 ```
 
 ## Конфігурація
@@ -210,11 +212,11 @@ docker run -d --name vartadns -p 53:53/udp -p 53:53/tcp -p 8080:8080 \
 
 | Параметр | Опис |
 |---|---|
-| `upstreams` | `https://...` (DoH), `IP`, `IP:port`, `tcp://IP:port` |
+| `upstreams` | `https://...` (DoH), `tls://host[:port][#ім'я-сертифіката]` (DoT, з 0.4), `IP`, `IP:port`, `tcp://IP:port` |
 | `upstreams` / `bootstrap_dns` у панелі | Налаштування → Upstream-сервери: збережене в панелі має пріоритет над конфігом, «Скинути до заводських» повертає значення з конфігу |
 | `upstream_strategy` | `encrypted-first` (за замовчуванням): DoH, а звичайний DNS лише запасний; `fastest`: найшвидший сервер. Перемикається і в панелі (Налаштування), вибір з панелі має пріоритет |
 | `bootstrap_dns` | Звичайні DNS для розв'язання імен DoH-серверів і завантаження списків |
-| `conditional_forwarding` | `{"lan": "192.168.88.1"}`: локальні імена йдуть на роутер |
+| `conditional_forwarding` | `{"lan": "192.168.88.1"}`: запити про зону `lan` йдуть на роутер. Кілька серверів через кому. З 0.4 зони простіше задавати в панелі (Налаштування → Пересилання зон); зони з конфігу там показані, але змінюються тільки в конфігу |
 | `block_mode` | `null` (0.0.0.0 / ::) або `nxdomain` |
 | `allowed_clients` | Хто може надсилати запити (ACL). **Інші клієнти отримують тишу, а не помилку.** Якщо LAN офісу на публічних адресах (наприклад, /29 від провайдера), додайте цю підмережу сюди |
 | `web_hosts` | Імена, за якими відкривається панель (`["dns.lan"]`). За IP-адресою панель доступна завжди. Захист від DNS rebinding |
@@ -225,7 +227,7 @@ docker run -d --name vartadns -p 53:53/udp -p 53:53/tcp -p 8080:8080 \
 | `cache_size` | Максимум записів у кеші |
 | `list_update_hours` | Як часто оновлювати списки |
 
-Стан (власні правила, списки, користувачі, Telegram, групи) зберігається в `data_dir/state.json`, завантажені списки — в `data_dir/lists/`, журнал — у `data_dir/logs/`, сертифікати — у `data_dir/tls/`, журнал дій — у `data_dir/audit.log`. Сервер стартує з локальних копій списків, тому працює навіть до появи інтернету.
+Стан (власні правила, списки, користувачі, Telegram, групи, локальні імена, зони) зберігається в `data_dir/state.json`, завантажені списки — в `data_dir/lists/`, журнал — у `data_dir/logs/`, сертифікати — у `data_dir/tls/`, журнал дій — у `data_dir/audit.log`. Сервер стартує з локальних копій списків, тому працює навіть до появи інтернету.
 
 ## Розробка
 
@@ -250,8 +252,6 @@ go run ./tools/bench -server 127.0.0.1:53 # load generator
 
 ## Що далі (roadmap)
 
-- DNS rewrites (власні записи A/CNAME) і умовне пересилання в панелі;
-- DoT як upstream;
 - виявлення DNS-тунелювання і DGA-доменів;
 - DNSSEC-валідація;
 - інтеграція з MikroTik address-list через API, кілька інстансів з центральною панеллю.
@@ -260,6 +260,7 @@ go run ./tools/bench -server 127.0.0.1:53 # load generator
 
 | Версія | Зміни |
 |---|---|
+| 0.4.0 | локальні імена (A/AAAA/CNAME, шаблони `*.`, CSV) і пересилання зон у панелі з кнопкою «Перевірити»; DNS-over-TLS як upstream (`tls://`), з повторним використанням з'єднань |
 | 0.3.1 | токен для Prometheus `/metrics` (раніше лише з сесією панелі); зрозуміла підказка, коли «Знайти chat ID» не працює через увімкнені команди боту; посібники в `docs/`, `SECURITY.md`; скрипти MikroTik і README оновлено до актуальної версії, виміри на hAP ac² і порівняння з AdGuard Home |
 | 0.3.0 | журнал на флешці з очищенням і вивантаженням (CSV/JSON); Telegram-сповіщення (віруси за замовчуванням, інші типи — галочками), команди боту, звіти; імена пристроїв; категорії списків і вибір категорій для груп; RPZ; «не фільтрувати ці IP» у панелі; користувачі з ролями і журнал дій; HTTPS панелі; DoH/DoT для пристроїв з персональними адресами, Let's Encrypt (Cloudflare / DuckDNS / deSEC) або власний CA, профіль iPhone; syslog/SIEM; резервна копія налаштувань; перевірка нових версій |
 | 0.2.3 | upstream-сервери і bootstrap DNS редагуються в панелі (готові набори Quad9 / Cloudflare / Cloudflare Security / Family / Google / AdGuard або свої, «Перевірити», «Скинути до заводських»); перемикач «Спершу шифровано (DoH)» / «Найшвидший сервер»; фонова перевірка upstream кожні 30 с; URLhaus через дзеркало malware-filter (старий файл abuse.ch віддає HTTP 410), стара адреса в збережених налаштуваннях замінюється автоматично |

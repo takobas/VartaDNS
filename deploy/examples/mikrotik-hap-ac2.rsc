@@ -1,9 +1,9 @@
 # =============================================================================
-# VartaDNS 0.3.1 - install on MikroTik hAP ac2 (RBD52G-5HacD2HnD, armv7, 128 MB)
+# VartaDNS 0.4.0 - install on MikroTik hAP ac2 (RBD52G-5HacD2HnD, armv7, 128 MB)
 # =============================================================================
 # Prepared for this router:
 #   LAN 192.168.11.0/24, router 192.168.11.1, disk usb1 (ext4),
-#   image usb1/vartadns-0.3.1-armv7.tar, interface lists LAN / WAN (defconf).
+#   image usb1/vartadns-0.4.0-armv7.tar, interface lists LAN / WAN (defconf).
 #
 # Already done on this router: ext4 flash in usb1, "container" package
 # installed (zerotier removed to free flash), device-mode container=yes.
@@ -23,8 +23,8 @@
 #   1. Check the disk mount point - it must be "usb1":
 #        /disk/print            (column MOUNT-POINT)
 #      If it shows another name, replace every "usb1/" below with it.
-#   2. Upload vartadns-0.3.1-armv7.tar to usb1 (Winbox Files, or
-#        scp vartadns-0.3.1-armv7.tar admin@192.168.11.1:/usb1/ )
+#   2. Upload vartadns-0.4.0-armv7.tar to usb1 (Winbox Files, or
+#        scp vartadns-0.4.0-armv7.tar admin@192.168.11.1:/usb1/ )
 #      and check:  /file/print where name~"vartadns"
 #   3. Backup:  /export file=usb1/backup-before-vartadns
 #   4. Keep container temp files off the 16 MB internal flash:
@@ -68,7 +68,7 @@
 /container/mounts/add list=MOUNT_VARTA src=usb1/vartadns/data dst=/data
 
 # ---- 3. Create the container --------------------------------------------------
-/container/add name=vartadns file=usb1/vartadns-0.3.1-armv7.tar \
+/container/add name=vartadns file=usb1/vartadns-0.4.0-armv7.tar \
     interface=veth-varta root-dir=usb1/vartadns/root \
     envlist=ENV_VARTA mountlists=MOUNT_VARTA dns=9.9.9.9 \
     start-on-boot=yes logging=yes restart-policy=on-failure restart-interval=10s \

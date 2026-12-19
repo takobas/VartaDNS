@@ -1,5 +1,5 @@
 # =============================================================================
-# VartaDNS - update the container on hAP ac2 to 0.3.1 (keeps all settings)
+# VartaDNS - update the container on hAP ac2 to 0.4.0 (keeps all settings)
 # =============================================================================
 # Run these commands ONE BLOCK AT A TIME in the terminal (not with /import):
 # some steps must wait for the container to stop, disappear or extract.
@@ -26,8 +26,8 @@
 #    download state.json to your PC (drag & drop), or from the PC:
 #      scp admin@192.168.11.1:/usb1/vartadns/data/state.json ./state-backup.json
 #    From 0.3.0 on the panel also has Settings > Backup (download a copy).
-# b) Upload usb1/vartadns-0.3.1-armv7.tar (Winbox Files) and check:
-/file/print where name~"vartadns-0.3.1"
+# b) Upload usb1/vartadns-0.4.0-armv7.tar (Winbox Files) and check:
+/file/print where name~"vartadns-0.4.0"
 # c) Extraction must go to the flash, not the 16 MB internal storage:
 /container/config/print
 /container/config/set tmpdir=usb1/tmp
@@ -58,8 +58,8 @@
 # ---- 3. Create it again from the new image -----------------------------------------------
 # A new root-dir is used so old extracted files can never clash with the new
 # image. Same envs, mounts and limits as the original install.
-/container/add name=vartadns file=usb1/vartadns-0.3.1-armv7.tar \
-    interface=veth-varta root-dir=usb1/vartadns/root-031 \
+/container/add name=vartadns file=usb1/vartadns-0.4.0-armv7.tar \
+    interface=veth-varta root-dir=usb1/vartadns/root-040 \
     envlist=ENV_VARTA mountlists=MOUNT_VARTA dns=9.9.9.9 \
     start-on-boot=yes logging=yes restart-policy=on-failure restart-interval=10s \
     memory-high=58720256 memory-max=67108864 \
@@ -70,9 +70,9 @@
 # ---- 4. Start and verify -----------------------------------------------------------------------
 /container/start [find name=vartadns]
 # After ~30 s:
-/log/print where message~"VartaDNS 0.3.1|lists rebuilt|VartaDNS up"
+/log/print where message~"VartaDNS 0.4.0|lists rebuilt|VartaDNS up"
 /tool/netwatch/print where comment="VartaDNS failover"
-# The panel must show the version 0.3.1 and your rules/password unchanged.
+# The panel must show the version 0.4.0 and your rules/password unchanged.
 
 # ---- 4b. Only when coming from 0.2.x: firewall for the panel HTTPS port ----------------
 # The panel rule from the 0.2.x install covered only 8080 (harmless to rerun):
@@ -84,29 +84,30 @@
 # If state.json was lost, copy the backup from step 0 back to
 # usb1/vartadns/data/state.json (container stopped) and start again.
 
-# ---- ROLLBACK to the previous version (only if 0.3.1 does not start) -----------------------------------
+# ---- ROLLBACK to the previous version (only if 0.4.0 does not start) -----------------------------------
 #   /container/stop [find name=vartadns]
 #   /container/remove [find name=vartadns]
 #   (wait until it is gone: /container/print)
-#   (use the tar file noted in step 0d; root-030 still holds the old
+#   (use the tar file noted in step 0d; root-031 still holds the old
 #   extracted files, so extract into a fresh, empty root-dir instead)
-#   /container/add name=vartadns file=usb1/vartadns-0.3.0-armv7.tar \
-#       interface=veth-varta root-dir=usb1/vartadns/root-030b \
+#   /container/add name=vartadns file=usb1/vartadns-0.3.1-armv7.tar \
+#       interface=veth-varta root-dir=usb1/vartadns/root-031b \
 #       envlist=ENV_VARTA mountlists=MOUNT_VARTA dns=9.9.9.9 \
 #       start-on-boot=yes logging=yes restart-policy=on-failure restart-interval=10s \
 #       memory-high=58720256 memory-max=67108864 comment="VartaDNS filtering DNS"
 #   /container/start [find name=vartadns]
-# 0.3.0 ignores only the Prometheus metrics token of 0.3.1. Rolling back to
-# 0.2.x: it ignores the 0.3 fields in state.json (users, Telegram, logs...) and
-# logs in with the admin password. Do not change settings in the panel while
+# 0.3.1 ignores the local names and forwarding zones saved in the 0.4.0
+# panel (zones from config.json keep working); 0.3.0 also ignores the
+# metrics token. Rolling back to 0.2.x: it ignores the 0.3 fields in
+# state.json (users, Telegram, logs...) and logs in with the admin password. Do not change settings in the panel while
 # on an older version: saving would drop the new fields (restore the step 0 backup).
-# After a rollback, skip step 5; the unused root-030 and root-031 can be
+# After a rollback, skip step 5; the unused root-031 and root-040 can be
 # removed later with the exact-name /file/remove shown there.
 
-# ---- 5. Cleanup - only after 0.3.1 has worked fine for a day -------------------------------
+# ---- 5. Cleanup - only after 0.4.0 has worked fine for a day -------------------------------
 # Old tar file (keep it until then - it is your rollback):
-#   /file/remove [find name="usb1/vartadns-0.3.0-armv7.tar"]
+#   /file/remove [find name="usb1/vartadns-0.3.1-armv7.tar"]
 # Old extracted image = the root-dir noted in step 0d (exact name, no ~ pattern!),
-# e.g. if it was usb1/vartadns/root-030:
-#   /file/remove [find name="usb1/vartadns/root-030"]
+# e.g. if it was usb1/vartadns/root-031:
+#   /file/remove [find name="usb1/vartadns/root-031"]
 # Never delete usb1/vartadns/data - it holds your settings.

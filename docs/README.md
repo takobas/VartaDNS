@@ -8,6 +8,7 @@
 | [Telegram](telegram.md) | сповіщення, команди боту, звіти |
 | [Користувачі, HTTPS, резервна копія, метрики](users-https.md) | ролі, журнал дій, HTTPS панелі, Prometheus |
 | [Шифрований DNS для пристроїв](encrypted-dns.md) | DoH/DoT, персональні адреси, Let's Encrypt, власний CA |
+| [Локальні імена і пересилання зон](local-dns.md) | `nas.home` → IP, CNAME, шаблони, CSV; `corp.local` → DNS-сервери AD; DoT як upstream |
 | [Syslog / SIEM](siem.md) | Graylog, Wazuh |
 | [Оновлення](update.md) | нова версія без втрати налаштувань, відкат |
 

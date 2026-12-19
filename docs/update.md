@@ -15,7 +15,7 @@
 
 1. Завантажити `vartadns-<версія>-<арх>.tar` на флешку.
 2. Зупинити і видалити старий контейнер (`data_dir` і mount лишаються).
-3. Створити контейнер з новим образом і **новим** `root-dir` (наприклад `root-031`), тим самим mount і змінними.
+3. Створити контейнер з новим образом і **новим** `root-dir` (наприклад `root-040`), тим самим mount і змінними.
 4. Запустити, перевірити журнал роутера і панель.
 5. Через добу роботи видалити старий `.tar` і старий `root-dir` — **за точною назвою**, не шаблоном.
 
@@ -28,10 +28,10 @@
 Образ — файл `vartadns-<версія>-<арх>.tar` з [релізу на GitHub](https://github.com/takobas/VartaDNS/releases) (у реєстрі образів його немає).
 
 ```sh
-docker load -i vartadns-0.3.1-amd64.tar
+docker load -i vartadns-0.4.0-amd64.tar
 docker stop vartadns && docker rm vartadns
 # same ports and the same data volume as before
-docker run -d --name vartadns ... -v vartadns-data:/data vartadns:0.3.1
+docker run -d --name vartadns ... -v vartadns-data:/data vartadns:0.4.0
 ```
 
 ## Сповіщення про нову версію

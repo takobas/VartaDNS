@@ -101,19 +101,6 @@ func New(cfg Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	cond := map[string]*upstream.Group{}
-	for zone, srv := range cfg.Conditional {
-		g, err := upstream.NewGroup(strings.Split(srv, ","), timeout, bootstrap)
-		if err != nil {
-			return nil, fmt.Errorf("conditional %s: %w", zone, err)
-		}
-		z := strings.Trim(strings.ToLower(strings.TrimSpace(zone)), ".")
-		if z == "" {
-			return nil, errors.New("conditional forwarding: empty zone")
-		}
-		cond[z] = g // e.g. "lan" or "88.168.192.in-addr.arpa"
-	}
-
 	exempt, err := parsePrefixes(cfg.RateLimitExempt)
 	if err != nil {
 		return nil, err
@@ -157,9 +144,19 @@ func New(cfg Config) (*App, error) {
 		BlockMode: mode, BlockedTTL: cfg.BlockedTTL,
 		RateLimitQPS: cfg.RateLimitQPS, RateLimitBurst: cfg.RateLimitBurst,
 		RateLimitExempt: exempt, AllowedClients: allowed, BypassClients: bypass,
-		BlockDoHCanary: cfg.BlockDoHCanary, Conditional: cond,
-		MaxConcurrent: cfg.MaxConcurrent,
+		BlockDoHCanary: cfg.BlockDoHCanary,
+		MaxConcurrent:  cfg.MaxConcurrent,
 	}, a.Engine, a.Cache, a.Group, a.Stats)
+	// Forwarding zones from config.json must be valid (as before); a bad
+	// saved local name only disables local names until fixed in the panel.
+	cond, err := a.buildZones(st.get().ForwardZones)
+	if err != nil {
+		return nil, err
+	}
+	a.Resolver.SetConditional(cond)
+	if err := a.applyLocalDNS(st.get()); err != nil {
+		log.Printf("%v (ignored until fixed in the panel)", err)
+	}
 
 	s := st.get()
 	if err := a.initExtras(s); err != nil {

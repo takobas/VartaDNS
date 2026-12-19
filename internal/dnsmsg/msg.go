@@ -661,15 +661,30 @@ func AnswerPTR(m []byte) (string, error) {
 // BuildAddress answers an A/AAAA query with ip when the family matches
 // (other types and families get an empty NOERROR answer).
 func BuildAddress(query []byte, q Query, ip []byte, ttl uint32) []byte {
-	ok := (q.Type == TypeA && len(ip) == 4) || (q.Type == TypeAAAA && len(ip) == 16)
-	an := uint16(0)
-	if ok {
-		an = 1
+	return BuildAddresses(query, q, [][]byte{ip}, ttl)
+}
+
+// BuildAddresses answers an A or AAAA query with every address of the
+// matching family (4 or 16 bytes); none of them gives an empty NOERROR
+// answer (NODATA).
+func BuildAddresses(query []byte, q Query, ips [][]byte, ttl uint32) []byte {
+	want := 0
+	switch q.Type {
+	case TypeA:
+		want = 4
+	case TypeAAAA:
+		want = 16
 	}
-	out := make([]byte, 0, 64)
-	out = header(out, query, RcodeSuccess, an)
+	var use [][]byte
+	for _, ip := range ips {
+		if want != 0 && len(ip) == want {
+			use = append(use, ip)
+		}
+	}
+	out := make([]byte, 0, 48+len(use)*(12+want))
+	out = header(out, query, RcodeSuccess, uint16(len(use)))
 	out = appendRawQuestion(out, query, q)
-	if ok {
+	for _, ip := range use {
 		out = append(out, 0xC0, 0x0C)
 		out = binary.BigEndian.AppendUint16(out, q.Type)
 		out = binary.BigEndian.AppendUint16(out, ClassINET)

@@ -40,11 +40,18 @@ const I18N = {
     cache: 'Кеш', cache_flush: 'Очистити кеш', cache_flushed: 'Кеш очищено',
     pw_title: 'Змінити пароль', pw_old: 'Поточний пароль', pw_new: 'Новий пароль (мін. 8 символів)',
     save: 'Зберегти', pw_changed: 'Пароль змінено, увійдіть знову',
-    us_title: 'Upstream-сервери', us_help: 'Куди VartaDNS пересилає запити, які не заблоковані. По одному в рядку: IP (1.1.1.1), IP:порт (192.168.11.1:53), tcp://IP:порт або DoH (https://…/dns-query). Bootstrap — звичайні IP-адреси, через які VartaDNS дізнається адреси DoH-серверів.',
+    us_title: 'Upstream-сервери', us_help: 'Куди VartaDNS пересилає запити, які не заблоковані. По одному в рядку: IP (1.1.1.1), IP:порт (192.168.11.1:53), tcp://IP:порт, DoH (https://…/dns-query) або DoT (tls://dns.quad9.net, tls://9.9.9.9#dns.quad9.net). Bootstrap — звичайні IP-адреси, через які VartaDNS дізнається адреси DoH-серверів.',
     us_servers: 'Сервери', us_bootstrap: 'Bootstrap DNS (тільки IP)', us_use_preset: 'Підставити набір',
     us_test: 'Перевірити', us_save: 'Зберегти', us_reset: 'Скинути до заводських', us_result: 'Результат',
     us_custom: 'зараз: власні налаштування', us_factory: 'зараз: заводські налаштування', us_saved: 'Збережено й застосовано',
     us_none_ok: 'Жоден сервер не відповів — не збережено', us_choose: '— набір —', us_reset_done: 'Повернуто заводські сервери',
+    rw_title: 'Локальні імена', rw_help: 'VartaDNS сам відповідає на ці імена для всіх пристроїв, без upstream і блок-листів. A — IPv4, AAAA — IPv6, CNAME — «це ім\'я = інше ім\'я». *.lab.local покриває всі імена всередині lab.local (але не саме lab.local). TTL — 5 хвилин.',
+    rw_name_ph: 'Ім\'я (nas.home або *.lab.local)', rw_value_ph: 'IP або ім\'я для CNAME', rw_add: 'Додати',
+    rw_col_name: 'Ім\'я', rw_col_type: 'Тип', rw_col_value: 'Значення', rw_export: 'Експорт CSV', rw_import: 'Імпорт CSV:',
+    rw_count: 'Записів: {0}', rw_saved: 'Локальні імена збережено', rw_import_confirm: 'Додати {0} записів з файлу?', rw_import_empty: 'У файлі немає записів (формат: ім\'я;тип;значення)',
+    fz_title: 'Пересилання зон', fz_help: 'Усі запити про зону та її піддомени йдуть на вказані сервери, а не в upstream. Наприклад, corp.local → DNS-сервери Active Directory, lan → роутер, 11.168.192.in-addr.arpa → сервер зворотної зони. 1–2 сервери через кому: IP, IP:порт, tcp://, tls:// або https://.',
+    fz_zone_ph: 'Зона (corp.local)', fz_servers_ph: 'Сервери (10.0.0.10, 10.0.0.11)', fz_test: 'Перевірити', fz_add: 'Додати',
+    fz_col_zone: 'Зона', fz_col_servers: 'Сервери', fz_from_config: 'з config.json', fz_saved: 'Зони збережено', fz_del_confirm: 'Прибрати зону {0}?',
     preset_quad9: 'блокує шкідливі домени', preset_cloudflare: 'найшвидший, без фільтрації', preset_cf_security: 'блокує шкідливі домени',
     preset_cf_family: 'шкідливі + дорослий контент', preset_google: 'без фільтрації', preset_adguard: 'блокує рекламу і трекери',
     up_title: 'DNS-запити в інтернет', up_enc: 'Спершу шифровано (DoH)', up_fast: 'Найшвидший сервер',
@@ -171,7 +178,8 @@ const I18N = {
       'POST /api/groups': 'Створено групу', 'PUT /api/groups': 'Змінено групу', 'DELETE /api/groups': 'Видалено групу', 'POST /api/groups/internet': 'Інтернет групи',
       'POST /api/groups/rule': 'Правило групи', 'PUT /api/upstreams': 'Змінено upstream', 'PUT /api/telegram': 'Змінено Telegram', 'PUT /api/qlog': 'Змінено журнал',
       'POST /api/restore': 'Відновлення з копії', 'PUT /api/users': 'Змінено користувача', 'DELETE /api/users': 'Видалено користувача', 'PUT /api/tls': 'Змінено HTTPS',
-      'POST /api/password': 'Зміна пароля', 'PUT /api/devices/name': 'Ім\'я пристрою' },
+      'POST /api/password': 'Зміна пароля', 'PUT /api/devices/name': 'Ім\'я пристрою',
+      'PUT /api/rewrites': 'Змінено локальні імена', 'PUT /api/zones': 'Змінено пересилання зон' },
   },
   en: {
     user: 'User', password: 'Password', login: 'Sign in', logout: 'Sign out',
@@ -209,11 +217,18 @@ const I18N = {
     cache: 'Cache', cache_flush: 'Flush cache', cache_flushed: 'Cache flushed',
     pw_title: 'Change password', pw_old: 'Current password', pw_new: 'New password (min. 8 characters)',
     save: 'Save', pw_changed: 'Password changed, please sign in again',
-    us_title: 'Upstream servers', us_help: 'Where VartaDNS forwards queries that are not blocked. One per line: IP (1.1.1.1), IP:port (192.168.11.1:53), tcp://IP:port or DoH (https://…/dns-query). Bootstrap: plain IP addresses used to look up DoH server names.',
+    us_title: 'Upstream servers', us_help: 'Where VartaDNS forwards queries that are not blocked. One per line: IP (1.1.1.1), IP:port (192.168.11.1:53), tcp://IP:port, DoH (https://…/dns-query) or DoT (tls://dns.quad9.net, tls://9.9.9.9#dns.quad9.net). Bootstrap: plain IP addresses used to look up DoH server names.',
     us_servers: 'Servers', us_bootstrap: 'Bootstrap DNS (IP only)', us_use_preset: 'Use preset',
     us_test: 'Test', us_save: 'Save', us_reset: 'Reset to defaults', us_result: 'Result',
     us_custom: 'now: custom settings', us_factory: 'now: factory defaults', us_saved: 'Saved and applied',
     us_none_ok: 'No server answered - not saved', us_choose: '- preset -', us_reset_done: 'Factory servers restored',
+    rw_title: 'Local names', rw_help: 'VartaDNS answers these names itself for every device, without upstreams and blocklists. A is IPv4, AAAA is IPv6, CNAME means "this name = another name". *.lab.local covers every name inside lab.local (but not lab.local itself). TTL is 5 minutes.',
+    rw_name_ph: 'Name (nas.home or *.lab.local)', rw_value_ph: 'IP, or a name for CNAME', rw_add: 'Add',
+    rw_col_name: 'Name', rw_col_type: 'Type', rw_col_value: 'Value', rw_export: 'Export CSV', rw_import: 'Import CSV:',
+    rw_count: 'Records: {0}', rw_saved: 'Local names saved', rw_import_confirm: 'Add {0} records from the file?', rw_import_empty: 'No records in the file (format: name;type;value)',
+    fz_title: 'Forwarding zones', fz_help: 'Every query for the zone and its subdomains goes to these servers instead of the upstreams. For example corp.local to the Active Directory DNS servers, lan to the router, 11.168.192.in-addr.arpa to a reverse-zone server. 1-2 servers, comma-separated: IP, IP:port, tcp://, tls:// or https://.',
+    fz_zone_ph: 'Zone (corp.local)', fz_servers_ph: 'Servers (10.0.0.10, 10.0.0.11)', fz_test: 'Test', fz_add: 'Add',
+    fz_col_zone: 'Zone', fz_col_servers: 'Servers', fz_from_config: 'from config.json', fz_saved: 'Zones saved', fz_del_confirm: 'Remove zone {0}?',
     preset_quad9: 'blocks malicious domains', preset_cloudflare: 'fastest, no filtering', preset_cf_security: 'blocks malicious domains',
     preset_cf_family: 'malicious + adult content', preset_google: 'no filtering', preset_adguard: 'blocks ads and trackers',
     up_title: 'Upstream DNS', up_enc: 'Encrypted first (DoH)', up_fast: 'Fastest server',
@@ -340,7 +355,8 @@ const I18N = {
       'POST /api/groups': 'Group created', 'PUT /api/groups': 'Group changed', 'DELETE /api/groups': 'Group deleted', 'POST /api/groups/internet': 'Group internet',
       'POST /api/groups/rule': 'Group rule', 'PUT /api/upstreams': 'Upstreams changed', 'PUT /api/telegram': 'Telegram changed', 'PUT /api/qlog': 'Log settings changed',
       'POST /api/restore': 'Restore from backup', 'PUT /api/users': 'User changed', 'DELETE /api/users': 'User deleted', 'PUT /api/tls': 'HTTPS changed',
-      'POST /api/password': 'Password change', 'PUT /api/devices/name': 'Device name' },
+      'POST /api/password': 'Password change', 'PUT /api/devices/name': 'Device name',
+      'PUT /api/rewrites': 'Local names changed', 'PUT /api/zones': 'Forwarding zones changed' },
   },
 };
 
@@ -458,7 +474,7 @@ function refreshCurrent() {
     log: () => (logSource() === 'disk' ? refreshArchiveInfo() : refreshLog()),
     settings: async () => {
       const st = await refreshStatus();
-      if (st.role === 'admin') { refreshUpstreams(); refreshQLog(); refreshTelegram(); refreshTLS(); refreshUsers(); refreshAudit(); refreshEnc(); refreshSyslog(); refreshScope(); refreshMetrics(); }
+      if (st.role === 'admin') { refreshUpstreams(); refreshRewrites(); refreshZones(); refreshQLog(); refreshTelegram(); refreshTLS(); refreshUsers(); refreshAudit(); refreshEnc(); refreshSyslog(); refreshScope(); refreshMetrics(); }
     } })[current]();
 }
 $$('nav button').forEach((b) => b.addEventListener('click', () => {
@@ -708,6 +724,119 @@ $('#us-save').addEventListener('click', async () => {
 $('#us-reset').addEventListener('click', async () => {
   try { await api('POST', '/api/upstreams/reset'); toast(t('us_reset_done')); $('#us-results').classList.add('hidden'); refreshUpstreams(); }
   catch (e) { toast(e.message); }
+});
+
+// ---- local names (rewrites) ----
+let rwList = [];
+function rwRender() {
+  const tb = $('#rw-body');
+  tb.replaceChildren();
+  rwList.forEach((r, i) => {
+    tb.append(el('tr', {}, el('td', { text: r.name }), el('td', { text: r.type }), el('td', { text: r.value }),
+      el('td', {}, el('button', { class: 'small ghost', text: '✕', title: t('users_del'), onclick: () => {
+        rwSave(rwList.filter((_, j) => j !== i));
+      } }))));
+  });
+  $('#rw-count').textContent = t('rw_count', rwList.length);
+}
+async function refreshRewrites() {
+  try { rwList = (await api('GET', '/api/rewrites')).rewrites; } catch (e) { return; }
+  rwRender();
+}
+async function rwSave(list) {
+  try {
+    rwList = (await api('PUT', '/api/rewrites', { rewrites: list })).rewrites;
+    rwRender();
+    toast(t('rw_saved'));
+    return true;
+  } catch (e) { toast(e.message); return false; }
+}
+$('#rw-add').addEventListener('click', async () => {
+  const rec = { name: $('#rw-name').value.trim(), type: $('#rw-type').value, value: $('#rw-value').value.trim() };
+  if (!rec.name || !rec.value) return;
+  if (await rwSave([...rwList, rec])) { $('#rw-name').value = ''; $('#rw-value').value = ''; }
+});
+// CSV: name;type;value (a comma also works), an optional header line.
+function rwParseCSV(text) {
+  const out = [];
+  for (const line of text.split(/\r?\n/)) {
+    const cells = line.split(/[;,\t]/).map((x) => x.trim().replace(/^"|"$/g, ''));
+    if (cells.length < 3 || !cells[0] || cells[0].startsWith('#')) continue;
+    if (cells[0].toLowerCase() === 'name' && cells[1].toLowerCase() === 'type') continue;
+    out.push({ name: cells[0], type: cells[1].toUpperCase(), value: cells[2] });
+  }
+  return out;
+}
+$('#rw-export').addEventListener('click', () => {
+  const csv = 'name;type;value\r\n' + rwList.map((r) => [r.name, r.type, r.value].join(';')).join('\r\n') + '\r\n';
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  const a = el('a', { href: url, download: 'vartadns-local-names.csv' });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+$('#rw-file').addEventListener('change', async (ev) => {
+  const f = ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  const recs = rwParseCSV(await f.text());
+  if (!recs.length) { toast(t('rw_import_empty')); return; }
+  if (!confirm(t('rw_import_confirm', recs.length))) return;
+  rwSave([...rwList, ...recs]);
+});
+
+// ---- forwarding zones ----
+let fzList = [];
+function fzRender(v) {
+  const tb = $('#fz-body');
+  tb.replaceChildren();
+  for (const z of v.config_zones || []) {
+    tb.append(el('tr', {}, el('td', { text: z.zone }), el('td', { text: z.servers.join(', ') }),
+      el('td', { class: 'muted', text: t('fz_from_config') })));
+  }
+  fzList.forEach((z, i) => {
+    tb.append(el('tr', {}, el('td', { text: z.zone }), el('td', { text: z.servers.join(', ') }),
+      el('td', {},
+        el('button', { class: 'small ghost', text: t('fz_test'), onclick: () => fzTest(z.zone, z.servers) }), ' ',
+        el('button', { class: 'small ghost', text: '✕', title: t('users_del'), onclick: () => {
+          if (confirm(t('fz_del_confirm', z.zone))) fzSave(fzList.filter((_, j) => j !== i));
+        } }))));
+  });
+}
+async function refreshZones() {
+  let v;
+  try { v = await api('GET', '/api/zones'); } catch (e) { return; }
+  fzList = v.zones;
+  fzRender(v);
+}
+async function fzSave(list) {
+  try {
+    const v = await api('PUT', '/api/zones', { zones: list });
+    fzList = v.zones;
+    fzRender(v);
+    toast(t('fz_saved'));
+    return true;
+  } catch (e) { toast(e.message); return false; }
+}
+async function fzTest(zone, servers) {
+  try {
+    const v = await api('POST', '/api/zones/test', { zone, servers });
+    const tbl = $('#fz-results');
+    tbl.classList.remove('hidden');
+    const tb = tbl.querySelector('tbody');
+    tb.replaceChildren();
+    for (const r of v.results || []) {
+      tb.append(el('tr', {}, el('td', { text: v.zone + ' @ ' + r.server }),
+        el('td', { class: r.ok ? 'st-cached' : 'st-blocked', text: r.ok ? 'OK (SOA)' : (r.error || r.rcode || 'error') }),
+        el('td', { text: r.error ? '' : r.ms.toFixed(1) + ' ' + t('ms') })));
+    }
+  } catch (e) { toast(e.message); }
+}
+const fzForm = () => ({ zone: $('#fz-zone').value.trim(), servers: splitList($('#fz-servers').value) });
+$('#fz-test').addEventListener('click', () => { const z = fzForm(); if (z.zone) fzTest(z.zone, z.servers); });
+$('#fz-add').addEventListener('click', async () => {
+  const z = fzForm();
+  if (!z.zone) return;
+  if (await fzSave([...fzList, z])) { $('#fz-zone').value = ''; $('#fz-servers').value = ''; }
 });
 
 // ---- settings ----------------------------------------------------------------------------------

@@ -1,5 +1,5 @@
-// Package upstream forwards queries to upstream resolvers over UDP, TCP or
-// DNS-over-HTTPS, with failover between several servers.
+// Package upstream forwards queries to upstream resolvers over UDP, TCP,
+// DNS-over-HTTPS or DNS-over-TLS, with failover between several servers.
 package upstream
 
 import (
@@ -31,11 +31,14 @@ type Upstream interface {
 
 // New parses an upstream spec:
 //
-//	9.9.9.9 | 9.9.9.9:53 | udp://9.9.9.9:53 | tcp://9.9.9.9:53 | https://dns.quad9.net/dns-query
+//	9.9.9.9 | 9.9.9.9:53 | udp://9.9.9.9:53 | tcp://9.9.9.9:53 |
+//	https://dns.quad9.net/dns-query | tls://dns.quad9.net | tls://9.9.9.9#dns.quad9.net
 func New(spec string, resolver *net.Resolver) (Upstream, error) {
 	switch {
 	case strings.HasPrefix(spec, "https://"):
 		return newDoH(spec, resolver)
+	case strings.HasPrefix(spec, "tls://"):
+		return newDoT(spec, resolver)
 	case strings.HasPrefix(spec, "tcp://"):
 		return &plain{addr: withPort(strings.TrimPrefix(spec, "tcp://")), tcpOnly: true}, nil
 	case strings.HasPrefix(spec, "udp://"):
@@ -228,7 +231,7 @@ func (d *doh) Exchange(ctx context.Context, query []byte) ([]byte, error) {
 
 type member struct {
 	u         Upstream
-	encrypted bool         // DNS-over-HTTPS
+	encrypted bool         // DNS-over-HTTPS or DNS-over-TLS
 	latency   atomic.Int64 // EWMA in microseconds
 	fails     atomic.Int64 // consecutive failures
 }
@@ -254,7 +257,7 @@ func (m *member) healthy() bool { return m.fails.Load() <= 2 }
 type Strategy int32
 
 const (
-	// EncryptedFirst uses healthy DoH upstreams before plain DNS; plain
+	// EncryptedFirst uses healthy DoH/DoT upstreams before plain DNS; plain
 	// DNS is only a fallback. Within each kind the fastest goes first.
 	EncryptedFirst Strategy = iota
 	// Fastest uses the healthy upstream with the lowest latency.
@@ -336,6 +339,14 @@ func Validate(specs []string) error {
 	return nil
 }
 
+func isEncrypted(u Upstream) bool {
+	switch u.(type) {
+	case *doh, *dot:
+		return true
+	}
+	return false
+}
+
 // SetSpecs replaces the servers at runtime. Health and latency of servers
 // that stay in the list are kept.
 func (g *Group) SetSpecs(specs []string) error {
@@ -354,12 +365,18 @@ func (g *Group) SetSpecs(specs []string) error {
 		u, _ := New(s, g.resolver)
 		if m, ok := old[u.String()]; ok {
 			next = append(next, m)
+			delete(old, u.String())
 			continue
 		}
-		_, isDoH := u.(*doh)
-		next = append(next, &member{u: u, encrypted: isDoH})
+		next = append(next, &member{u: u, encrypted: isEncrypted(u)})
 	}
 	g.ms.Store(&next)
+	// Release pooled connections of servers that were removed.
+	for _, m := range old {
+		if d, ok := m.u.(*dot); ok {
+			d.CloseIdleConnections()
+		}
+	}
 	return nil
 }
 
@@ -383,7 +400,7 @@ func (g *Group) ordered() []*member {
 			return hi // healthy first
 		}
 		if encFirst && ms[i].encrypted != ms[j].encrypted {
-			return ms[i].encrypted // DoH before plain DNS
+			return ms[i].encrypted // DoH/DoT before plain DNS
 		}
 		return ms[i].latency.Load() < ms[j].latency.Load()
 	})
@@ -567,8 +584,11 @@ func Test(ctx context.Context, specs []string, resolver *net.Resolver, timeout t
 		default:
 			r.OK = true
 		}
-		if d, ok := u.(*doh); ok {
-			d.client.CloseIdleConnections()
+		switch c := u.(type) {
+		case *doh:
+			c.client.CloseIdleConnections()
+		case *dot:
+			c.CloseIdleConnections()
 		}
 		out = append(out, r)
 	}

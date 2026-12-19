@@ -288,6 +288,36 @@
         </div>
         <table id="us-results" class="hidden"><thead><tr><th data-i18n="col_server"></th><th data-i18n="us_result"></th><th data-i18n="col_latency"></th></tr></thead><tbody></tbody></table>
       </div>
+      <div class="card">
+        <h2 data-i18n="rw_title"></h2>
+        <p class="muted" data-i18n="rw_help"></p>
+        <div class="toolbar">
+          <input id="rw-name" data-i18n-ph="rw_name_ph">
+          <select id="rw-type"><option>A</option><option>AAAA</option><option>CNAME</option></select>
+          <input id="rw-value" data-i18n-ph="rw_value_ph">
+          <button id="rw-add" data-i18n="rw_add"></button>
+        </div>
+        <div class="scroll" style="max-height:40vh">
+        <table><thead><tr><th data-i18n="rw_col_name"></th><th data-i18n="rw_col_type"></th><th data-i18n="rw_col_value"></th><th></th></tr></thead><tbody id="rw-body"></tbody></table>
+        </div>
+        <div class="toolbar spaced">
+          <button id="rw-export" class="ghost" data-i18n="rw_export"></button>
+          <label class="inline"><span data-i18n="rw_import"></span> <input type="file" id="rw-file" accept=".csv,.txt,text/csv"></label>
+          <span id="rw-count" class="muted"></span>
+        </div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="fz_title"></h2>
+        <p class="muted" data-i18n="fz_help"></p>
+        <div class="toolbar">
+          <input id="fz-zone" data-i18n-ph="fz_zone_ph">
+          <input id="fz-servers" data-i18n-ph="fz_servers_ph">
+          <button id="fz-test" class="ghost" data-i18n="fz_test"></button>
+          <button id="fz-add" data-i18n="fz_add"></button>
+        </div>
+        <table><thead><tr><th data-i18n="fz_col_zone"></th><th data-i18n="fz_col_servers"></th><th></th></tr></thead><tbody id="fz-body"></tbody></table>
+        <table id="fz-results" class="hidden"><thead><tr><th data-i18n="col_server"></th><th data-i18n="us_result"></th><th data-i18n="col_latency"></th></tr></thead><tbody></tbody></table>
+      </div>
       <div class="grid2">
         <div class="card">
           <h2 data-i18n="ql_title"></h2>

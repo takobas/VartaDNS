@@ -27,7 +27,7 @@
 #      folder on the drive or format it as ext4 on a Linux PC.
 #      Before unplugging: stop the container, then /disk/eject usb1
 #   4. Upload the image for your CPU to the ext4 disk (Winbox Files or
-#      scp vartadns-0.3.1-arm64.tar admin@192.168.88.1:/usb1/), then check
+#      scp vartadns-0.4.0-arm64.tar admin@192.168.88.1:/usb1/), then check
 #      /file/print where name~"vartadns"
 #        arm64 : CCR2004/2116/2216, RB5009, hAP ax2/ax3, L009
 #        armv7 : RB4011, RB3011, hAP ac3 (256 MB RAM: use light lists only)
@@ -36,7 +36,7 @@
 #
 # EDIT BEFORE IMPORT - every value marked "EDIT":
 #   usb1                      -> your disk name (/disk print)
-#   vartadns-0.3.1-arm64.tar  -> the uploaded image file name
+#   vartadns-0.4.0-arm64.tar  -> the uploaded image file name
 #   192.168.88.0/24           -> your LAN subnet
 #   192.168.88.1              -> the router's LAN address
 #   LAN / WAN                 -> your interface lists (default config names)
@@ -77,7 +77,7 @@
 
 # ---- 3. Create the container --------------------------------------------------
 # EDIT: file= and root-dir= disk paths.
-/container/add name=vartadns file=usb1/vartadns-0.3.1-arm64.tar \
+/container/add name=vartadns file=usb1/vartadns-0.4.0-arm64.tar \
     interface=veth-varta root-dir=usb1/vartadns/root \
     envlist=ENV_VARTA mountlists=MOUNT_VARTA dns=9.9.9.9 \
     start-on-boot=yes logging=yes restart-policy=on-failure restart-interval=10s \

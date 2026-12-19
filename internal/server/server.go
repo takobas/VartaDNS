@@ -1,5 +1,6 @@
 // Package server runs the DNS listeners and the query pipeline:
-// parse -> rate limit -> filter -> cache -> upstream -> CNAME check -> cache.
+// parse -> rate limit -> local names -> filter -> cache -> upstream (or a
+// forwarding zone) -> CNAME check -> cache.
 package server
 
 import (
@@ -30,10 +31,10 @@ type Options struct {
 	RateLimitQPS    int
 	RateLimitBurst  int
 	RateLimitExempt []netip.Prefix
-	BypassClients   []netip.Prefix // clients that are never filtered
-	AllowedClients  []netip.Prefix // if non-empty, only these may query (ACL)
-	BlockDoHCanary  bool           // answer use-application-dns.net with NXDOMAIN
-	Conditional     map[string]*upstream.Group
+	BypassClients   []netip.Prefix             // clients that are never filtered
+	AllowedClients  []netip.Prefix             // if non-empty, only these may query (ACL)
+	BlockDoHCanary  bool                       // answer use-application-dns.net with NXDOMAIN
+	Conditional     map[string]*upstream.Group // initial forwarding zones (see SetConditional)
 	MaxConcurrent   int
 }
 
@@ -55,6 +56,8 @@ type Resolver struct {
 	bypass        atomic.Pointer[[]netip.Prefix] // panel "do not filter" list (+ config)
 	defaultMask   atomic.Uint32                  // list classes for clients outside groups
 	local         atomic.Pointer[LocalName]
+	rewrites      atomic.Pointer[Rewrites]                   // local names (panel)
+	cond          atomic.Pointer[map[string]*upstream.Group] // forwarding zones
 	lastLog       atomic.Int64
 
 	// OnEntry, if set before serving, may enrich a finished entry (device
@@ -82,6 +85,7 @@ func NewResolver(o Options, f *filter.Engine, c *cache.Cache, u *upstream.Group,
 		tcpSem:  make(chan struct{}, 512)}
 	r.blockingOn.Store(true)
 	r.defaultMask.Store(uint32(filter.ClassAll))
+	r.SetConditional(o.Conditional)
 	return r
 }
 
@@ -201,6 +205,12 @@ func (r *Resolver) resolve(ctx context.Context, msg []byte, client netip.Addr, p
 	if q.Type == dnsmsg.TypeANY {
 		// ANY is a classic amplification vector; refuse it (RFC 8482 spirit).
 		return finish(dnsmsg.BuildError(msg, &q, dnsmsg.RcodeNotImp), stats.StatusRefused)
+	}
+	// Local names (rewrites) set by the admin: answered for every client,
+	// before blocklists and groups.
+	if resp, rule := r.answerRewrite(ctx, msg, q); resp != nil {
+		ent.Rule, ent.Source = rule, "rewrite"
+		return finish(r.fit(resp, q, proto), stats.StatusLocal)
 	}
 
 	now := start
@@ -351,35 +361,9 @@ func (r *Resolver) safeSearch(ctx context.Context, msg []byte, q dnsmsg.Query, t
 		// Other types (HTTPS/SVCB hints could bypass): CNAME only.
 		return dnsmsg.BuildCNAME(msg, q, target, 300, nil)
 	}
-	tq := dnsmsg.Query{Name: target, Type: q.Type, Class: q.Class, UDPSize: 512}
-	key := cache.Key(tq)
-	var resp []byte
-	if c := r.Cache.Get(key, 0); c != nil {
-		resp = c
-	} else {
-		res, err := r.fetch(ctx, tq, key)
-		if err != nil {
-			return dnsmsg.BuildError(msg, &q, dnsmsg.RcodeServFail)
-		}
-		resp = res.resp
-	}
-	info, err := dnsmsg.Inspect(resp)
+	ips, ttl, err := r.addressesOf(ctx, target, q)
 	if err != nil {
 		return dnsmsg.BuildError(msg, &q, dnsmsg.RcodeServFail)
-	}
-	want := 4
-	if q.Type == dnsmsg.TypeAAAA {
-		want = 16
-	}
-	var ips [][]byte
-	for _, a := range info.AnswerIPs {
-		if len(a) == want {
-			ips = append(ips, a)
-		}
-	}
-	ttl := uint32(300)
-	if info.HasTTL && info.MinTTL < ttl {
-		ttl = info.MinTTL
 	}
 	return dnsmsg.BuildCNAME(msg, q, target, ttl, ips)
 }
@@ -393,11 +377,13 @@ func (r *Resolver) fit(resp []byte, q dnsmsg.Query, proto string) []byte {
 }
 
 func (r *Resolver) conditionalFor(name string) *upstream.Group {
-	if len(r.opts.Conditional) == 0 {
+	cp := r.cond.Load()
+	if cp == nil || len(*cp) == 0 {
 		return nil
 	}
+	cond := *cp
 	for n := name; ; {
-		if g, ok := r.opts.Conditional[n]; ok {
+		if g, ok := cond[n]; ok {
 			return g
 		}
 		dot := strings.IndexByte(n, '.')

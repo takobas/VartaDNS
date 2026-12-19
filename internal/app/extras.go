@@ -18,6 +18,7 @@ import (
 	"github.com/takobas/vartadns/internal/notify"
 	"github.com/takobas/vartadns/internal/policy"
 	"github.com/takobas/vartadns/internal/qlog"
+	"github.com/takobas/vartadns/internal/server"
 	"github.com/takobas/vartadns/internal/stats"
 	"github.com/takobas/vartadns/internal/syslog"
 	"github.com/takobas/vartadns/internal/upstream"
@@ -644,6 +645,12 @@ func validateState(s *State) error {
 			}
 		}
 	}
+	if _, err := server.CompileRewrites(s.Rewrites); err != nil {
+		return fmt.Errorf("local names: %w", err)
+	}
+	if err := normalizeZones(s.ForwardZones, nil); err != nil {
+		return fmt.Errorf("forwarding zones: %w", err)
+	}
 	for i := range s.Groups {
 		if err := policy.Normalize(&s.Groups[i]); err != nil {
 			return fmt.Errorf("groups: %w", err)
@@ -774,6 +781,10 @@ func (a *App) applyState(ctx context.Context) error {
 	if err := a.applyFiltering(s); err != nil {
 		log.Printf("filtering settings after restore: %v", err)
 	}
+	if err := a.applyLocalDNS(s); err != nil {
+		log.Printf("local DNS after restore: %v", err)
+	}
+	a.Cache.Flush()
 	if err := a.applyPolicy(ctx, true); err != nil {
 		return err
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/takobas/vartadns/internal/notify"
 	"github.com/takobas/vartadns/internal/policy"
 	"github.com/takobas/vartadns/internal/qlog"
+	"github.com/takobas/vartadns/internal/server"
 	"github.com/takobas/vartadns/internal/syslog"
 	"net/netip"
 	"os"
@@ -265,6 +266,10 @@ type State struct {
 	// MetricsTokenHash is the SHA-256 (hex) of the Prometheus bearer token.
 	MetricsTokenHash string   `json:"metrics_token_hash,omitempty"`
 	BypassClients    []string `json:"bypass_clients,omitempty"`
+	// Rewrites are local names answered by VartaDNS itself; ForwardZones
+	// send whole domains to other DNS servers (both set in the panel).
+	Rewrites     []server.Rewrite `json:"rewrites,omitempty"`
+	ForwardZones []ForwardZone    `json:"forward_zones,omitempty"`
 }
 
 // queryLog returns the saved disk-log settings or the defaults.
